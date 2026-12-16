@@ -1,0 +1,53 @@
+---
+title: "Astro MDX Kit"
+summary: "面向技术博客的 Astro MDX 工具集：目录提取、阅读时长、代码演示与 Pagefind 检索。"
+date: 2026-12-06
+tags: ["Astro", "MDX", "Pagefind", "TypeScript"]
+featured: true
+draft: false
+cover: "../../assets/projects/astro-mdx-kit.png"
+repoUrl: "https://github.com/your-username/astro-mdx-kit"
+demoUrl: "https://astro-mdx-kit.example.com"
+---
+
+## 项目定位
+
+Astro MDX Kit 把技术写作里最常用的几件小事打包成可复用工具：从正文提取标题树、估算中英文阅读时长、在 MDX 中嵌入轻量演示，以及生成 Pagefind 可检索的静态页面。
+
+## 技术选型与架构
+
+- Astro 5 负责静态构建与内容集合
+- MDX 负责在 Markdown 中嵌入可交互片段
+- Pagefind 在构建完成后生成纯静态搜索索引
+- TypeScript 统一 Frontmatter 与工具函数的类型
+
+```ts
+export function estimateReadingMinutes(text: string): number {
+  const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+  const words = text.replace(/[\u4e00-\u9fff]/g, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(cjk / 300 + words / 220));
+}
+```
+
+## 交互演示
+
+下面是一个不依赖客户端框架的原生交互片段，适合放进 MDX 正文里做“展开查看实现细节”的演示。
+
+<details class="rounded-xl border border-black/10 bg-black/[0.03] p-4 dark:border-white/10 dark:bg-white/[0.03]">
+<summary class="cursor-pointer font-bold text-[var(--primary)]">展开查看：为什么阅读时长要区分中英文？</summary>
+
+中文按字符数估算，英文按单词数估算，再分别除以每分钟阅读速度，可以避免纯中文文章被严重低估。
+
+</details>
+
+## 核心实现亮点
+
+1. **构建期元数据**：通过 remark 插件把 `words`、`minutes`、`headings` 写入 `remarkPluginFrontmatter`，列表页无需重复解析正文。
+2. **渐进增强**：MDX 演示使用原生 HTML 元素，禁用 JavaScript 时仍可阅读。
+3. **搜索友好**：文章正文标记 `data-pagefind-body`，列表页与导航不进入索引，减少噪音。
+
+## 后续迭代计划
+
+- 增加代码块“仅显示差异”模式
+- 提供可选的 Mermaid 图渲染
+- 把阅读时长估算抽成独立包并补充测试

@@ -1,0 +1,52 @@
+---
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+import { toPublicUrl } from "@utils/gallery-utils";
+
+interface Props {
+	image: ImageMetadata | string;
+	alt: string;
+	class?: string;
+	sizes?: string;
+	widths?: number[];
+	loading?: "lazy" | "eager";
+}
+
+const {
+	image,
+	alt,
+	class: className = "",
+	sizes = "(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw",
+	widths = [400, 640, 900],
+	loading = "lazy",
+} = Astro.props;
+
+const isLocalMetadata = typeof image !== "string";
+const canOptimize =
+	isLocalMetadata && image.format !== "svg" && image.format !== "gif";
+const fallbackSrc = isLocalMetadata
+	? toPublicUrl(image.src)
+	: toPublicUrl(image);
+---
+
+{canOptimize ? (
+	<Image
+		src={image}
+		alt={alt}
+		widths={widths}
+		sizes={sizes}
+		format="webp"
+		quality={82}
+		loading={loading}
+		decoding="async"
+		class={className}
+	/>
+) : (
+	<img
+		src={fallbackSrc}
+		alt={alt}
+		loading={loading}
+		decoding="async"
+		class={className}
+	/>
+)}

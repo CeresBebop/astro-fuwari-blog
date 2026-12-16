@@ -1,0 +1,46 @@
+---
+title: "Tiny HTTP Server"
+summary: "用 Rust 与 Tokio 从零实现的迷你 HTTP/1.1 服务器，支持静态文件、keep-alive 与优雅停机。"
+date: 2026-11-28
+tags: ["Rust", "Tokio", "HTTP", "CLI"]
+featured: true
+draft: false
+cover: "../../assets/projects/tiny-http-server.png"
+repoUrl: "https://github.com/your-username/tiny-http-server"
+---
+
+## 项目定位
+
+Tiny HTTP Server 是一个用于学习网络编程的迷你服务器。目标不是替代生产级框架，而是把 HTTP/1.1 的请求解析、连接复用与并发模型讲清楚。
+
+## 技术选型与架构
+
+- Tokio 提供异步运行时与 TCP 监听
+- 手写请求行、Header 与 body 的增量解析
+- 使用 `tokio::fs` 读取静态文件并支持 Range 请求
+- 通过 `CancellationToken` 实现优雅停机
+
+```rust
+let listener = TcpListener::bind("127.0.0.1:8080").await?;
+loop {
+    let (stream, peer) = listener.accept().await?;
+    let shutdown = shutdown.clone();
+    tokio::spawn(async move {
+        if let Err(err) = handle_connection(stream, shutdown).await {
+            eprintln!("connection error from {peer}: {err}");
+        }
+    });
+}
+```
+
+## 核心实现亮点
+
+1. **增量解析**：请求头未完整时继续读取，不阻塞整个连接池。
+2. **Keep-Alive**：根据 HTTP 版本与 `Connection` 头决定是否复用连接。
+3. **优雅停机**：收到 `Ctrl+C` 后停止接受新连接，等待进行中的请求完成。
+
+## 后续迭代计划
+
+- 支持 HTTP/2 与 TLS
+- 增加目录索引与 MIME 类型表
+- 补充基于 `loom` 的并发模型测试

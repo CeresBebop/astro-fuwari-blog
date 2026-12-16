@@ -1,0 +1,59 @@
+---
+import type { CollectionEntry } from "astro:content";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { getNoteUrlBySlug } from "@utils/url-utils";
+import PostMetadata from "./PostMeta.astro";
+
+interface Props {
+	entry: CollectionEntry<"notes">;
+	class?: string;
+	style?: string;
+}
+
+const { entry, class: className = "", style } = Astro.props;
+const { remarkPluginFrontmatter } = await entry.render();
+const noteUrl = getNoteUrlBySlug(entry.slug);
+const words = Number(remarkPluginFrontmatter.words ?? 0);
+const minutes = entry.data.readingTime ?? Number(remarkPluginFrontmatter.minutes ?? 1);
+---
+
+<article
+	class:list={["card-base p-6 md:p-7", className]}
+	style={style}
+	data-note-card
+	data-note-tags={JSON.stringify(entry.data.tags)}
+	data-note-category={entry.data.category}
+>
+	<a href={noteUrl} class="group block">
+		<h2 class="text-2xl font-bold text-90 transition group-hover:text-[var(--primary)]">
+			{entry.data.title}
+		</h2>
+	</a>
+
+	<PostMetadata
+		class="mb-3 mt-3"
+		published={entry.data.date}
+		tags={entry.data.tags}
+		category={entry.data.category}
+		hideTagsForMobile={false}
+		hideUpdateDate={true}
+	/>
+
+	<p class="text-75 leading-relaxed">
+		{entry.data.summary || remarkPluginFrontmatter.excerpt}
+	</p>
+
+	<div class="mt-4 flex flex-wrap items-center gap-4 text-sm text-30">
+		<span>
+			{words} {i18n(words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
+		</span>
+		<span class="h-1 w-1 rounded-full bg-black/20 dark:bg-white/20"></span>
+		<span>
+			{minutes} {i18n(minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+		</span>
+		<a href={noteUrl} class="link ml-auto text-sm font-medium text-[var(--primary)]">
+			阅读全文 →
+		</a>
+	</div>
+</article>

@@ -1,0 +1,149 @@
+---
+import { Icon } from "astro-icon/components";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import NoteCard from "@components/NoteCard.astro";
+import {
+	getNoteCategoryList,
+	getNoteTagList,
+	getSortedNotes,
+} from "@utils/content-utils";
+
+const notes = await getSortedNotes();
+const tags = await getNoteTagList();
+const categories = await getNoteCategoryList();
+const uncategorizedName = i18n(I18nKey.uncategorized);
+const total = notes.length;
+---
+
+<MainGridLayout title="Notes" description="技术笔记与专栏文章：前端工程、架构设计、性能优化与工具链实践。">
+	<section class="mb-6">
+		<div class="card-base p-6 md:p-8">
+			<div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+				<div>
+					<p class="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-[var(--primary)]">
+						Engineering Notebook
+					</p>
+					<h1 class="text-3xl font-bold text-90 md:text-4xl">技术笔记</h1>
+					<p class="mt-3 max-w-2xl text-sm leading-relaxed text-75 md:text-base">
+						记录前端工程、架构设计与性能优化中的真实问题与解决过程。支持代码高亮复制、
+						KaTeX 数学公式、文章目录与 Pagefind 纯静态全文检索。
+					</p>
+				</div>
+				<div class="flex shrink-0 gap-3">
+					<div class="rounded-xl bg-[var(--btn-regular-bg)] px-4 py-3 text-center">
+						<div class="text-2xl font-bold text-90">{total}</div>
+						<div class="text-xs text-50">Notes</div>
+					</div>
+					<div class="rounded-xl bg-[var(--btn-regular-bg)] px-4 py-3 text-center">
+						<div class="text-2xl font-bold text-90">{tags.length}</div>
+						<div class="text-xs text-50">Tags</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="mt-6 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--btn-regular-bg)] px-4 py-3 text-sm text-75">
+				<Icon name="material-symbols:search-rounded" class="text-lg text-[var(--primary)]" />
+				<span>想快速定位内容？点击顶部搜索框或按</span>
+				<kbd class="rounded-md border border-black/10 bg-[var(--card-bg)] px-1.5 py-0.5 text-xs font-bold text-90 dark:border-white/15">Ctrl</kbd>
+				<span>+</span>
+				<kbd class="rounded-md border border-black/10 bg-[var(--card-bg)] px-1.5 py-0.5 text-xs font-bold text-90 dark:border-white/15">K</kbd>
+				<span>进行 Pagefind 全文检索。</span>
+			</div>
+		</div>
+	</section>
+
+	<section class="mb-5 space-y-4">
+		<div>
+			<h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-50">专栏分类</h2>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					class="note-filter-chip btn-plain h-9 rounded-full border border-black/10 px-4 text-sm font-medium text-75 transition hover:border-[var(--primary)] hover:text-[var(--primary)] dark:border-white/15"
+					data-note-category-filter="all"
+					aria-pressed="true"
+				>
+					全部
+				</button>
+				{categories.map((category) => (
+					<button
+						type="button"
+						class="note-filter-chip btn-plain h-9 rounded-full border border-black/10 px-4 text-sm font-medium text-75 transition hover:border-[var(--primary)] hover:text-[var(--primary)] dark:border-white/15"
+						data-note-category-filter={category.name === uncategorizedName ? "uncategorized" : category.name}
+						aria-pressed="false"
+					>
+						{category.name} <span class="ml-1 text-xs opacity-60">{category.count}</span>
+					</button>
+				))}
+			</div>
+		</div>
+
+		{tags.length > 0 && (
+			<div>
+				<h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-50">标签筛选</h2>
+				<div class="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						class="note-filter-chip btn-plain h-9 rounded-full border border-black/10 px-4 text-sm font-medium text-75 transition hover:border-[var(--primary)] hover:text-[var(--primary)] dark:border-white/15"
+						data-note-tag-filter="all"
+						aria-pressed="true"
+					>
+						全部标签
+					</button>
+					{tags.map((tag) => (
+						<button
+							type="button"
+							class="note-filter-chip btn-plain h-9 rounded-full border border-black/10 px-4 text-sm font-medium text-75 transition hover:border-[var(--primary)] hover:text-[var(--primary)] dark:border-white/15"
+							data-note-tag-filter={tag.name}
+							aria-pressed="false"
+						>
+							#{tag.name} <span class="ml-1 text-xs opacity-60">{tag.count}</span>
+						</button>
+					))}
+				</div>
+			</div>
+		)}
+
+		<div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+			<p class="text-xs text-50">
+				当前展示 <span data-note-count class="font-bold text-[var(--primary)]">{total}</span> 篇笔记
+			</p>
+			<button
+				type="button"
+				class="link hidden text-xs font-medium text-[var(--primary)]"
+				data-note-clear-filter
+			>
+				清除筛选条件
+			</button>
+		</div>
+	</section>
+
+	<section>
+		<div class="mb-4 flex flex-col gap-4">
+			{notes.map((note, index) => (
+				<NoteCard
+					entry={note}
+					class="onload-animation"
+					style={`animation-delay: calc(var(--content-delay) + ${index * 50}ms);`}
+				/>
+			))}
+		</div>
+
+		<div
+			class="card-base hidden p-8 text-center text-50"
+			data-note-empty
+			hidden={notes.length > 0}
+		>
+			<Icon name="material-symbols:search-off-rounded" class="mx-auto mb-3 text-4xl text-30" />
+			<p class="text-sm">没有匹配当前筛选条件的笔记，试试清除筛选或更换标签。</p>
+			<button
+				type="button"
+				class="link mt-3 text-sm font-medium text-[var(--primary)]"
+				data-note-clear-filter
+			>
+				查看全部笔记 →
+			</button>
+		</div>
+	</section>
+</MainGridLayout>

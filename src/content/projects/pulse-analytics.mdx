@@ -1,0 +1,55 @@
+---
+title: "Pulse Analytics"
+summary: "面向独立开发者的轻量产品分析后台，支持事件漏斗、留存 cohort 与实时在线看板。"
+date: 2026-12-02
+tags: ["Next.js", "Drizzle ORM", "ClickHouse", "Tailwind CSS"]
+featured: true
+draft: false
+cover: "../../assets/projects/pulse-analytics.png"
+repoUrl: "https://github.com/your-username/pulse-analytics"
+demoUrl: "https://pulse-analytics.example.com"
+---
+
+## 项目定位
+
+Pulse Analytics 是一个“打开就能看”的产品分析后台。它不追求替代企业级 BI，而是为独立开发者和小团队提供事件采集、漏斗分析与留存 cohort 三件核心能力。
+
+## 技术选型与架构
+
+- Next.js 负责控制台与数据查询 API
+- Drizzle ORM 管理 Postgres 中的项目、密钥与看板配置
+- ClickHouse 存储高基数事件并承担聚合查询
+- Tailwind CSS 与自研图表组件保持视觉一致
+
+```sql
+SELECT
+  toDate(timestamp) AS day,
+  countDistinct(user_id) AS active_users
+FROM events
+WHERE project_id = {projectId:String}
+  AND timestamp >= now() - INTERVAL 14 DAY
+GROUP BY day
+ORDER BY day;
+```
+
+## 核心实现亮点
+
+### 实时在线看板
+
+事件写入后通过 ClickHouse 物化视图聚合到分钟级，前端每 15 秒轮询一次增量接口，避免为每个项目维护长连接。
+
+### 漏斗查询下推
+
+漏斗步骤在服务端拆成多个 `countDistinctIf` 聚合，尽量把计算下推到 ClickHouse，Next.js 只负责参数校验与结果整形。
+
+```ts
+const stepConditions = steps.map((step, index) => {
+  return `countDistinctIf(user_id, event = '${step.event}' AND step >= ${index}) AS step_${index}`;
+});
+```
+
+## 后续迭代计划
+
+- 增加告警规则与 Webhook 通知
+- 支持 CSV 导入历史数据
+- 为看板增加只读分享链接

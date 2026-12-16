@@ -1,0 +1,128 @@
+---
+import { Icon } from "astro-icon/components";
+import path from "node:path";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import Markdown from "@components/misc/Markdown.astro";
+import ImageWrapper from "@components/misc/ImageWrapper.astro";
+import TOC from "@components/widget/TOC.astro";
+import { getSortedProjects } from "@utils/content-utils";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import { getDir, url } from "@utils/url-utils";
+
+export async function getStaticPaths() {
+	const projects = await getSortedProjects();
+	return projects.map((entry) => ({
+		params: { slug: entry.slug },
+		props: { entry },
+	}));
+}
+
+const { entry } = Astro.props;
+const { Content, remarkPluginFrontmatter } = await entry.render();
+const headings = remarkPluginFrontmatter.headings ?? [];
+const coverBasePath = path.join("content/projects/", getDir(entry.id));
+---
+
+<MainGridLayout title={entry.data.title} description={entry.data.summary}>
+	<div class="flex flex-col gap-4 lg:flex-row">
+		<div class="min-w-0 flex-1">
+			<article data-pagefind-body>
+				<header class="card-base overflow-hidden">
+					<div class="p-6 md:p-8">
+						<a
+							href={url("/projects/")}
+							class="link inline-flex items-center gap-1 text-sm font-medium text-50 hover:text-[var(--primary)]"
+						>
+							<Icon name="fa6-solid:arrow-left" class="text-[11px]" />
+							返回作品集
+						</a>
+
+						<div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-50">
+							<span class="inline-flex items-center gap-1 rounded-full bg-[var(--btn-regular-bg)] px-2.5 py-1 font-medium text-[var(--btn-content)]">
+								<Icon name="material-symbols:code-blocks-outline-rounded" class="text-[13px]" />
+								Project
+							</span>
+							<span>{formatDateToYYYYMMDD(entry.data.date)}</span>
+							{entry.data.featured && (
+								<span class="inline-flex items-center gap-1 rounded-full bg-[var(--primary)]/10 px-2.5 py-1 font-medium text-[var(--primary)]">
+									<Icon name="fa6-solid:star" class="text-[10px]" />
+									Featured
+								</span>
+							)}
+						</div>
+
+						<h1 class="mt-3 text-3xl font-bold leading-tight text-90 md:text-4xl">
+							{entry.data.title}
+						</h1>
+						<p class="mt-3 max-w-3xl text-base leading-relaxed text-75 md:text-lg">
+							{entry.data.summary}
+						</p>
+
+						{entry.data.tags.length > 0 && (
+							<div class="mt-4 flex flex-wrap gap-2">
+								{entry.data.tags.map((tag) => (
+									<a
+										href={`${url("/projects/")}?tag=${encodeURIComponent(tag)}`}
+										class="rounded-md bg-[var(--btn-regular-bg)] px-2.5 py-1 text-xs font-medium text-[var(--btn-content)] transition hover:bg-[var(--btn-regular-bg-hover)]"
+									>
+										{tag}
+									</a>
+								))}
+							</div>
+						)}
+
+						{(entry.data.demoUrl || entry.data.repoUrl) && (
+							<div class="mt-6 flex flex-wrap gap-3">
+								{entry.data.demoUrl && (
+									<a
+										href={entry.data.demoUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="btn-regular h-11 rounded-xl px-5 text-sm font-bold"
+									>
+										<Icon name="fa6-solid:arrow-up-right-from-square" class="mr-2 text-xs" />
+										访问 Live Demo
+									</a>
+								)}
+								{entry.data.repoUrl && (
+									<a
+										href={entry.data.repoUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										class="btn-plain h-11 rounded-xl border border-black/10 px-5 text-sm font-bold text-75 transition hover:border-[var(--primary)] hover:text-[var(--primary)] dark:border-white/15"
+									>
+										<Icon name="fa6-brands:github" class="mr-2 text-sm" />
+										查看源码
+									</a>
+								)}
+							</div>
+						)}
+					</div>
+
+					{entry.data.cover && (
+						<div class="border-t border-black/5 dark:border-white/10">
+							<ImageWrapper
+								src={entry.data.cover}
+								basePath={coverBasePath}
+								alt={`${entry.data.title} 封面`}
+								class="max-h-[28rem] w-full"
+							/>
+						</div>
+					)}
+				</header>
+
+				<div class="card-base mt-4 px-6 py-8 md:px-10 md:py-10">
+					<Markdown class="markdown-content">
+						<Content />
+					</Markdown>
+				</div>
+			</article>
+		</div>
+
+		<aside class="hidden lg:block lg:w-72 lg:shrink-0">
+			<div class="sticky top-4">
+				<TOC headings={headings} />
+			</div>
+		</aside>
+	</div>
+</MainGridLayout>

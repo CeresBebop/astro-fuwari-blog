@@ -1,0 +1,81 @@
+---
+title: "用 Content Collections 搭一套四合一内容模型"
+summary: "把作品、笔记与画廊统一到 Astro 的类型化内容集合里：Schema 设计、草稿策略、列表投影与详情路由。"
+date: 2026-12-08
+category: "架构设计"
+tags: ["Astro", "Content Collections", "Zod", "TypeScript"]
+draft: false
+readingTime: 6
+---
+
+## 四类集合，三种内容模型
+
+这个站点把内容拆成三种集合：
+
+| 集合 | 目录 | 用途 | 详情页 |
+| --- | --- | --- | --- |
+| `projects` | `src/content/projects/` | 编程作品 | MDX 详情 + 外部 Demo |
+| `notes` | `src/content/notes/` | 技术笔记 | MDX 文章 + TOC |
+| `gallery` | `src/content/gallery/` | 视觉作品 | 无详情页，灯箱预览 |
+
+`spec` 集合保留给 About 等单页内容，不属于日常录入范围。
+
+## 用 Zod 把边界收紧
+
+Schema 的价值不是“写起来好看”，而是把错误提前到构建期。比如 `demoUrl` 允许空字符串或合法 URL，但不会接受一个随手写的 `example.com`。
+
+```ts
+const projects = defineCollection({
+  type: "content",
+  schema: z.object({
+    title: z.string(),
+    summary: z.string(),
+    date: z.date(),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false),
+    demoUrl: z.union([z.string().url(), z.literal("")]).optional(),
+    repoUrl: z.union([z.string().url(), z.literal("")]).optional(),
+    featured: z.boolean().default(false),
+    cover: z.string().optional(),
+  }),
+});
+```
+
+`notes` 多了一个可选的 `readingTime`：不填时由 remark 插件按中英文字数自动估算；填了就用作者给出的值。
+
+## 草稿策略
+
+草稿过滤集中在 `shouldIncludeDrafts()`：
+
+```ts
+export function shouldIncludeDrafts(): boolean {
+  return import.meta.env.DEV || import.meta.env.PUBLIC_SHOW_DRAFTS === "true";
+}
+```
+
+本地 `npm run dev` 能看到 `draft: true` 的内容，方便预览；生产构建默认过滤。需要给审阅者看草稿时，可以在构建命令前加 `PUBLIC_SHOW_DRAFTS=true`。
+
+## 列表投影与详情路由
+
+列表页不需要完整的 `CollectionEntry`，只需要 `slug` 与 `data`。于是 `getSortedProjectsList()` 返回一个更轻的 `ProjectForList[]`，减少组件对内部字段的耦合。
+
+详情路由用 `getStaticPaths()` 生成：
+
+```ts
+export async function getStaticPaths() {
+  const notes = await getSortedNotes();
+  return notes.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+```
+
+注意 `getSortedNotes()` 会顺便写入上一篇/下一篇的 `prevSlug` 与 `nextSlug`，详情页可以直接使用。
+
+## 一点经验
+
+- 把“过滤草稿”放在数据获取函数里，而不是散落在页面中
+- 排序函数统一按日期倒序，避免每个页面各写一套
+- 列表投影与完整 entry 分开，组件 props 更清晰
+- 新增字段时先改 Schema，再改示例内容，最后跑 `npx astro check`

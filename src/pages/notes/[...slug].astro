@@ -1,0 +1,127 @@
+---
+import { Icon } from "astro-icon/components";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import Markdown from "@components/misc/Markdown.astro";
+import TOC from "@components/widget/TOC.astro";
+import { getSortedNotes } from "@utils/content-utils";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import {
+	getNoteCategoryUrl,
+	getNoteTagUrl,
+	getNoteUrlBySlug,
+	url,
+} from "@utils/url-utils";
+
+export async function getStaticPaths() {
+	const notes = await getSortedNotes();
+	return notes.map((entry) => ({
+		params: { slug: entry.slug },
+		props: { entry },
+	}));
+}
+
+const { entry } = Astro.props;
+const { Content, remarkPluginFrontmatter } = await entry.render();
+const headings = remarkPluginFrontmatter.headings ?? [];
+const words = Number(remarkPluginFrontmatter.words ?? 0);
+const minutes = entry.data.readingTime ?? Number(remarkPluginFrontmatter.minutes ?? 1);
+const categoryUrl = getNoteCategoryUrl(entry.data.category || null);
+const prevSlug = entry.data.prevSlug;
+const nextSlug = entry.data.nextSlug;
+---
+
+<MainGridLayout title={entry.data.title} description={entry.data.summary}>
+	<div class="flex flex-col gap-4 lg:flex-row">
+		<div class="min-w-0 flex-1">
+			<article data-pagefind-body>
+				<header class="card-base p-6 md:p-8">
+					<a
+						href={url("/notes/")}
+						class="link inline-flex items-center gap-1 text-sm font-medium text-50 hover:text-[var(--primary)]"
+					>
+						<Icon name="fa6-solid:arrow-left" class="text-[11px]" />
+						返回技术笔记
+					</a>
+
+					<div class="mt-4 flex flex-wrap items-center gap-2 text-xs text-50">
+						<a
+							href={categoryUrl}
+							class="inline-flex items-center gap-1 rounded-full bg-[var(--primary)]/10 px-2.5 py-1 font-medium text-[var(--primary)]"
+						>
+							<Icon name="material-symbols:folder-rounded" class="text-[13px]" />
+							{entry.data.category || i18n(I18nKey.uncategorized)}
+						</a>
+						<span>{formatDateToYYYYMMDD(entry.data.date)}</span>
+						<span class="h-1 w-1 rounded-full bg-black/20 dark:bg-white/20"></span>
+						<span>
+							{words} {i18n(words === 1 ? I18nKey.wordCount : I18nKey.wordsCount)}
+						</span>
+						<span class="h-1 w-1 rounded-full bg-black/20 dark:bg-white/20"></span>
+						<span>
+							{minutes} {i18n(minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+						</span>
+					</div>
+
+					<h1 class="mt-3 text-3xl font-bold leading-tight text-90 md:text-4xl">
+						{entry.data.title}
+					</h1>
+					{entry.data.summary && (
+						<p class="mt-3 max-w-3xl text-base leading-relaxed text-75 md:text-lg">
+							{entry.data.summary}
+						</p>
+					)}
+
+					{entry.data.tags.length > 0 && (
+						<div class="mt-4 flex flex-wrap gap-2">
+							{entry.data.tags.map((tag) => (
+								<a
+									href={getNoteTagUrl(tag)}
+									class="rounded-md bg-[var(--btn-regular-bg)] px-2.5 py-1 text-xs font-medium text-[var(--btn-content)] transition hover:bg-[var(--btn-regular-bg-hover)]"
+								>
+									#{tag}
+								</a>
+							))}
+						</div>
+					)}
+				</header>
+
+				<div class="card-base mt-4 px-6 py-8 md:px-10 md:py-10">
+					<Markdown class="markdown-content">
+						<Content />
+					</Markdown>
+				</div>
+
+				{(prevSlug || nextSlug) && (
+					<nav class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="文章导航">
+						{prevSlug ? (
+							<a href={getNoteUrlBySlug(prevSlug)} class="card-base group p-4 transition hover:-translate-y-0.5">
+								<span class="text-xs text-50">← 上一篇</span>
+								<span class="mt-1 block text-sm font-bold text-90 transition group-hover:text-[var(--primary)]">
+									{entry.data.prevTitle}
+								</span>
+							</a>
+						) : (
+							<span></span>
+						)}
+						{nextSlug && (
+							<a href={getNoteUrlBySlug(nextSlug)} class="card-base group p-4 text-right transition hover:-translate-y-0.5">
+								<span class="text-xs text-50">下一篇 →</span>
+								<span class="mt-1 block text-sm font-bold text-90 transition group-hover:text-[var(--primary)]">
+									{entry.data.nextTitle}
+								</span>
+							</a>
+						)}
+					</nav>
+				)}
+			</article>
+		</div>
+
+		<aside class="hidden lg:block lg:w-72 lg:shrink-0">
+			<div class="sticky top-4">
+				<TOC headings={headings} />
+			</div>
+		</aside>
+	</div>
+</MainGridLayout>

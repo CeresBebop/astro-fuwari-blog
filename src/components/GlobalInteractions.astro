@@ -1,0 +1,430 @@
+<!--
+  Global, Swup-safe interactions.
+  This component lives in Layout.astro outside the Swup containers, so the
+  lightbox overlay and document-level listeners survive page transitions.
+-->
+<div
+	id="gallery-lightbox"
+	class="fixed inset-0 z-[200]"
+	role="dialog"
+	aria-modal="true"
+	aria-label="画廊图片预览"
+	data-lightbox
+	hidden
+>
+	<div class="absolute inset-0 bg-black/90 backdrop-blur-sm" data-lightbox-close></div>
+	<div class="relative z-10 flex h-full w-full flex-col">
+		<div class="flex items-center justify-between gap-4 px-4 py-3 text-white">
+			<div class="text-xs text-white/60 md:text-sm" data-lightbox-counter></div>
+			<button
+				type="button"
+				data-lightbox-close
+				aria-label="关闭图片预览"
+				class="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-lg text-white transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/50"
+			>
+				✕
+			</button>
+		</div>
+
+		<div class="relative flex min-h-0 flex-1 items-center justify-center px-4">
+			<button
+				type="button"
+				data-lightbox-prev
+				aria-label="上一张图片"
+				class="absolute left-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-2xl text-white transition hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/50 md:left-6"
+			>
+				‹
+			</button>
+			<img
+				data-lightbox-image
+				alt=""
+				class="max-h-full max-w-full rounded-xl object-contain shadow-2xl"
+			/>
+			<button
+				type="button"
+				data-lightbox-next
+				aria-label="下一张图片"
+				class="absolute right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-2xl text-white transition hover:bg-black/70 focus:outline-none focus:ring-2 focus:ring-white/50 md:right-6"
+			>
+				›
+			</button>
+		</div>
+
+		<div class="mx-auto w-full max-w-3xl px-5 pb-5 pt-2 text-white">
+			<div class="flex flex-wrap items-center gap-2">
+				<h3 data-lightbox-title class="text-lg font-bold"></h3>
+				<span
+					data-lightbox-category
+					class="rounded-full bg-white/10 px-2.5 py-0.5 text-xs text-white/70"
+				></span>
+			</div>
+			<p data-lightbox-description class="mt-1 text-sm leading-relaxed text-white/70"></p>
+			<p data-lightbox-exif class="mt-1 text-xs text-white/45"></p>
+		</div>
+	</div>
+</div>
+
+<script>
+	const lightbox = document.getElementById("gallery-lightbox") as HTMLElement | null;
+	const lightboxImage = lightbox?.querySelector<HTMLImageElement>("[data-lightbox-image]") ?? null;
+	const lightboxTitle = lightbox?.querySelector<HTMLElement>("[data-lightbox-title]") ?? null;
+	const lightboxCategory = lightbox?.querySelector<HTMLElement>("[data-lightbox-category]") ?? null;
+	const lightboxDescription = lightbox?.querySelector<HTMLElement>("[data-lightbox-description]") ?? null;
+	const lightboxExif = lightbox?.querySelector<HTMLElement>("[data-lightbox-exif]") ?? null;
+	const lightboxCounter = lightbox?.querySelector<HTMLElement>("[data-lightbox-counter]") ?? null;
+
+	let galleryItems: HTMLElement[] = [];
+	let galleryIndex = 0;
+	let lightboxOpen = false;
+	let lastFocused: HTMLElement | null = null;
+	let swupBound = false;
+
+	function collectGalleryItems() {
+		galleryItems = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-gallery-item]"),
+		);
+	}
+
+	function updateLightbox() {
+		const item = galleryItems[galleryIndex];
+		if (!item || !lightboxImage) return;
+
+		const src = item.dataset.gallerySrc || "";
+		if (src) {
+			lightboxImage.src = src;
+		} else {
+			lightboxImage.removeAttribute("src");
+		}
+		lightboxImage.alt = item.dataset.galleryTitle || "";
+
+		const title = item.dataset.galleryTitle || "";
+		const category = item.dataset.galleryCategory || "";
+		const description = item.dataset.galleryDescription || "";
+		const exif = item.dataset.galleryExif || "";
+
+		if (lightboxTitle) lightboxTitle.textContent = title;
+		if (lightboxCategory) {
+			lightboxCategory.textContent = category;
+			lightboxCategory.hidden = !category;
+		}
+		if (lightboxDescription) {
+			lightboxDescription.textContent = description;
+			lightboxDescription.hidden = !description;
+		}
+		if (lightboxExif) {
+			lightboxExif.textContent = exif;
+			lightboxExif.hidden = !exif;
+		}
+		if (lightboxCounter) {
+			lightboxCounter.textContent = `${galleryIndex + 1} / ${galleryItems.length}`;
+		}
+	}
+
+	function openLightbox(index: number, trigger: HTMLElement | null) {
+		if (!lightbox) return;
+		collectGalleryItems();
+		if (galleryItems.length === 0) return;
+
+		galleryIndex = ((index % galleryItems.length) + galleryItems.length) % galleryItems.length;
+		lastFocused =
+			trigger ??
+			(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+		lightboxOpen = true;
+		lightbox.hidden = false;
+		document.documentElement.classList.add("lightbox-open");
+		document.body.classList.add("lightbox-open");
+		updateLightbox();
+
+		const closeButton = lightbox.querySelector<HTMLElement>("button[data-lightbox-close]");
+		closeButton?.focus();
+	}
+
+	function closeLightbox() {
+		if (!lightbox || !lightboxOpen) return;
+		lightboxOpen = false;
+		lightbox.hidden = true;
+		document.documentElement.classList.remove("lightbox-open");
+		document.body.classList.remove("lightbox-open");
+		lightboxImage?.removeAttribute("src");
+		lastFocused?.focus();
+		lastFocused = null;
+	}
+
+	function stepLightbox(delta: number) {
+		if (!lightboxOpen || galleryItems.length === 0) return;
+		galleryIndex =
+			(galleryIndex + delta + galleryItems.length) % galleryItems.length;
+		updateLightbox();
+	}
+
+	/* -------------------------- Project filter --------------------------- */
+
+	function parseTags(raw: string | undefined): string[] {
+		if (!raw) return [];
+		try {
+			const parsed = JSON.parse(raw) as unknown;
+			return Array.isArray(parsed) ? parsed.filter((tag): tag is string => typeof tag === "string") : [];
+		} catch {
+			return [];
+		}
+	}
+
+	function applyProjectFilter(filter: string, updateUrl: boolean) {
+		const buttons = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-project-filter]"),
+		);
+		if (buttons.length === 0) return;
+
+		const cards = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-project-card]"),
+		);
+
+		buttons.forEach((button) => {
+			const value = button.dataset.projectFilter || "all";
+			button.setAttribute("aria-pressed", String(value === filter));
+		});
+
+		let visibleCount = 0;
+		cards.forEach((card) => {
+			const tags = parseTags(card.dataset.projectTags);
+			const visible = filter === "all" || tags.includes(filter);
+			card.hidden = !visible;
+			if (visible) visibleCount += 1;
+		});
+
+		const empty = document.querySelector<HTMLElement>("[data-project-empty]");
+		if (empty) empty.hidden = visibleCount > 0;
+		const count = document.querySelector<HTMLElement>("[data-project-count]");
+		if (count) count.textContent = String(visibleCount);
+
+		if (updateUrl) {
+			const current = new URL(window.location.href);
+			if (filter === "all") {
+				current.searchParams.delete("tag");
+			} else {
+				current.searchParams.set("tag", filter);
+			}
+			window.history.replaceState({}, "", current);
+		}
+	}
+
+	function initProjectFilter() {
+		const buttons = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-project-filter]"),
+		);
+		if (buttons.length === 0) return;
+
+		const params = new URLSearchParams(window.location.search);
+		const requested = params.get("tag") || "all";
+		const valid = buttons.some(
+			(button) => (button.dataset.projectFilter || "all") === requested,
+		);
+		applyProjectFilter(valid ? requested : "all", false);
+	}
+
+	/* ---------------------------- Note filter ----------------------------- */
+
+	function applyNoteFilter() {
+		const cards = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-note-card]"),
+		);
+		if (cards.length === 0) return;
+
+		const params = new URLSearchParams(window.location.search);
+		const tag = params.get("tag") || "";
+		const category = params.get("category") || "";
+
+		let visibleCount = 0;
+		cards.forEach((card) => {
+			const tags = parseTags(card.dataset.noteTags);
+			const cardCategory = (card.dataset.noteCategory || "").trim();
+			const matchesTag = !tag || tags.includes(tag);
+			const matchesCategory =
+				!category ||
+				cardCategory.toLowerCase() === category.trim().toLowerCase() ||
+				(category === "uncategorized" && !cardCategory);
+			const visible = matchesTag && matchesCategory;
+			card.hidden = !visible;
+			if (visible) visibleCount += 1;
+		});
+
+		const empty = document.querySelector<HTMLElement>("[data-note-empty]");
+		if (empty) empty.hidden = visibleCount > 0;
+		const count = document.querySelector<HTMLElement>("[data-note-count]");
+		if (count) count.textContent = String(visibleCount);
+
+		const clear = document.querySelector<HTMLElement>("[data-note-clear-filter]");
+		if (clear) clear.classList.toggle("hidden", !tag && !category);
+
+		const tagButtons = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-note-tag-filter]"),
+		);
+		tagButtons.forEach((button) => {
+			const value = button.dataset.noteTagFilter || "all";
+			const active = value === "all" ? !tag : value === tag;
+			button.setAttribute("aria-pressed", String(active));
+		});
+
+		const categoryButtons = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-note-category-filter]"),
+		);
+		categoryButtons.forEach((button) => {
+			const value = button.dataset.noteCategoryFilter || "all";
+			const active =
+				value === "all"
+					? !category
+					: category.toLowerCase() === value.toLowerCase();
+			button.setAttribute("aria-pressed", String(active));
+		});
+	}
+
+	function initNoteFilter() {
+		if (document.querySelector("[data-note-card]")) {
+			applyNoteFilter();
+		}
+	}
+
+	/* --------------------------- Event delegation ------------------------- */
+
+	document.addEventListener("click", (event) => {
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+
+		const galleryItem = target.closest("[data-gallery-item]") as HTMLElement | null;
+		if (galleryItem) {
+			event.preventDefault();
+			collectGalleryItems();
+			const index = galleryItems.indexOf(galleryItem);
+			openLightbox(index >= 0 ? index : 0, galleryItem);
+			return;
+		}
+
+		if (target.closest("[data-lightbox-close]")) {
+			closeLightbox();
+			return;
+		}
+		if (target.closest("[data-lightbox-prev]")) {
+			stepLightbox(-1);
+			return;
+		}
+		if (target.closest("[data-lightbox-next]")) {
+			stepLightbox(1);
+			return;
+		}
+
+		const projectFilter = target.closest("[data-project-filter]") as HTMLElement | null;
+		if (projectFilter) {
+			const filter = projectFilter.dataset.projectFilter || "all";
+			applyProjectFilter(filter, true);
+			return;
+		}
+
+		const noteTagFilter = target.closest("[data-note-tag-filter]") as HTMLElement | null;
+		if (noteTagFilter) {
+			const value = noteTagFilter.dataset.noteTagFilter || "all";
+			const current = new URL(window.location.href);
+			if (value === "all") {
+				current.searchParams.delete("tag");
+			} else {
+				current.searchParams.set("tag", value);
+			}
+			window.history.replaceState({}, "", current);
+			applyNoteFilter();
+			return;
+		}
+
+		const noteCategoryFilter = target.closest(
+			"[data-note-category-filter]",
+		) as HTMLElement | null;
+		if (noteCategoryFilter) {
+			const value = noteCategoryFilter.dataset.noteCategoryFilter || "all";
+			const current = new URL(window.location.href);
+			if (value === "all") {
+				current.searchParams.delete("category");
+			} else {
+				current.searchParams.set("category", value);
+			}
+			window.history.replaceState({}, "", current);
+			applyNoteFilter();
+			return;
+		}
+
+		const clearNoteFilter = target.closest("[data-note-clear-filter]") as HTMLElement | null;
+		if (clearNoteFilter) {
+			event.preventDefault();
+			const current = new URL(window.location.href);
+			current.searchParams.delete("tag");
+			current.searchParams.delete("category");
+			window.history.replaceState({}, "", current);
+			applyNoteFilter();
+		}
+	});
+
+	document.addEventListener("keydown", (event) => {
+		if (!lightboxOpen) return;
+		if (event.key === "Escape") {
+			event.preventDefault();
+			closeLightbox();
+		} else if (event.key === "ArrowLeft") {
+			event.preventDefault();
+			stepLightbox(-1);
+		} else if (event.key === "ArrowRight") {
+			event.preventDefault();
+			stepLightbox(1);
+		}
+	});
+
+	function initPageInteractions() {
+		initProjectFilter();
+		initNoteFilter();
+	}
+
+	function bindSwup() {
+		if (swupBound || !window.swup?.hooks) return;
+		swupBound = true;
+		window.swup.hooks.on("visit:start", () => closeLightbox());
+		window.swup.hooks.on("page:view", () => {
+			closeLightbox();
+			initPageInteractions();
+		});
+	}
+
+	if (window.swup?.hooks) {
+		bindSwup();
+	} else {
+		document.addEventListener("swup:enable", bindSwup);
+	}
+
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", initPageInteractions);
+	} else {
+		initPageInteractions();
+	}
+</script>
+
+<style is:global>
+	html.lightbox-open,
+	html.lightbox-open body {
+		overflow: hidden !important;
+	}
+
+	[data-project-card][hidden],
+	[data-note-card][hidden],
+	[data-project-empty][hidden],
+	[data-note-empty][hidden],
+	[data-lightbox][hidden] {
+		display: none !important;
+	}
+
+	.project-filter-btn[aria-pressed="true"],
+	.note-filter-chip[aria-pressed="true"] {
+		background-color: var(--primary);
+		border-color: transparent;
+		color: #fff;
+	}
+
+	.dark .project-filter-btn[aria-pressed="true"],
+	.dark .note-filter-chip[aria-pressed="true"] {
+		color: rgb(0 0 0 / 0.72);
+	}
+</style>

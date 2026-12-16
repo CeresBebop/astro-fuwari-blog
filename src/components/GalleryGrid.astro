@@ -1,0 +1,60 @@
+---
+import type { CollectionEntry } from "astro:content";
+import { resolveGalleryEntryImage } from "@utils/gallery-utils";
+import GalleryImage from "./GalleryImage.astro";
+
+interface Props {
+	entries: CollectionEntry<"gallery">[];
+	class?: string;
+}
+
+const { entries, class: className = "" } = Astro.props;
+const items = entries.map((entry) => ({
+	entry,
+	...resolveGalleryEntryImage(entry),
+}));
+---
+
+<div class:list={["columns-1 gap-4 md:columns-2 lg:columns-3", className]}>
+	{items.map(({ entry, image, fullSrc }, index) => (
+		<button
+			type="button"
+			class="group relative mb-4 block w-full break-inside-avoid overflow-hidden rounded-[var(--radius-large)] border border-black/5 bg-[var(--card-bg)] text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10"
+			data-gallery-item
+			data-gallery-src={fullSrc}
+			data-gallery-title={entry.data.title}
+			data-gallery-description={entry.data.description}
+			data-gallery-category={entry.data.category}
+			data-gallery-exif={entry.data.exif || ""}
+			aria-label={`查看 ${entry.data.title}`}
+		>
+			<span class="relative block overflow-hidden">
+				<GalleryImage
+					image={image}
+					alt={entry.data.title}
+					class="h-auto w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+					sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+					widths={[400, 640, 900]}
+					loading={index < 3 ? "eager" : "lazy"}
+				/>
+				<span class="pointer-events-none absolute inset-0 block bg-gradient-to-t from-black/75 via-black/0 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></span>
+				<span class="pointer-events-none absolute inset-x-0 bottom-0 block translate-y-2 p-4 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+					<span class="block text-sm font-bold text-white">{entry.data.title}</span>
+					<span class="mt-1 flex items-center gap-2 text-xs text-white/70">
+						<span>{entry.data.category}</span>
+						{entry.data.exif && (
+							<>
+								<span class="h-1 w-1 rounded-full bg-white/40"></span>
+								<span class="line-clamp-1">{entry.data.exif}</span>
+							</>
+						)}
+					</span>
+				</span>
+			</span>
+			<span class="block p-3 md:hidden">
+				<span class="block text-sm font-bold text-90">{entry.data.title}</span>
+				<span class="mt-1 block text-xs text-50">{entry.data.category}</span>
+			</span>
+		</button>
+	))}
+</div>

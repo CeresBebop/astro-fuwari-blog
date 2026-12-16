@@ -1,0 +1,22 @@
+---
+interface Props {
+	title: string;
+	subtitle?: string;
+	href?: string;
+	linkLabel?: string;
+}
+
+const { title, subtitle, href, linkLabel = "查看全部" } = Astro.props;
+---
+
+<div class="mb-3 flex items-end justify-between gap-4">
+	<div>
+		<h2 class="text-xl font-bold text-90 md:text-2xl">{title}</h2>
+		{subtitle && <p class="mt-1 text-sm text-50">{subtitle}</p>}
+	</div>
+	{href && (
+		<a href={href} class="link whitespace-nowrap text-sm font-medium text-[var(--primary)]">
+			{linkLabel} →
+		</a>
+	)}
+</div>

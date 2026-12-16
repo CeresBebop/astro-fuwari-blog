@@ -1,0 +1,82 @@
+---
+title: "Pagefind 静态全文检索：索引、子路径与本地开发差异"
+summary: "Pagefind 在 Fuwari 中如何工作，为什么开发环境只能看到模拟结果，以及部署到 GitHub Pages 子路径时要检查什么。"
+date: 2026-12-04
+category: "性能与构建"
+tags: ["Pagefind", "Astro", "GitHub Pages", "搜索"]
+draft: false
+---
+
+## 为什么是 Pagefind
+
+Pagefind 在构建完成后扫描静态 HTML，把索引切块写入 `dist/pagefind/`。浏览器只在用户输入关键词时按需加载对应的索引分片，因此不需要后端服务，也不会把整站文本一次性塞进首屏 JavaScript。
+
+对 Fuwari 这种内容型静态站点来说，这比引入一个需要单独部署的搜索服务更轻。
+
+## 构建后索引
+
+Fuwari 的构建脚本通常是：
+
+```bash
+astro build && pagefind --site dist
+```
+
+也就是说，`astro build` 先生成 HTML，Pagefind 再读取 `dist` 生成索引。构建日志里会看到类似：
+
+```text
+Indexed 12 pages
+Indexed 3456 words
+Created 1 index chunk
+```
+
+只有带 `data-pagefind-body` 的元素会进入正文索引。本站把该属性放在笔记详情页和项目详情页的 `<article>` 上，列表页、导航与页脚不会混进搜索结果。
+
+## 本地开发与静态预览的差异
+
+| 环境 | 搜索行为 |
+| --- | --- |
+| `npm run dev` | 没有 Pagefind 索引，使用模拟结果 |
+| `npm run build && npm run preview` | 读取构建生成的索引，返回真实结果 |
+| 生产部署 | 与 preview 一致 |
+
+所以验证搜索时不能只看开发服务器。正确流程是：
+
+```bash
+npm run build
+npm run preview
+```
+
+然后在预览地址里搜索“Swup”或“Content Collections”。
+
+## 子路径要检查什么
+
+如果部署在 `https://username.github.io/repo-name/`：
+
+1. `astro.config.mjs` 的 `base` 要设置为 `/repo-name`
+2. 加载脚本的地址要是 `/repo-name/pagefind/pagefind.js`
+3. Pagefind 返回的结果 URL 需要补上同样的前缀
+4. 检查 `dist/pagefind/pagefind.js` 是否真的存在
+
+在 `Search.svelte` 里可以用一个小函数统一处理：
+
+```ts
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function withBasePath(raw: string): string {
+  if (!raw || /^(https?:)?\/\//i.test(raw)) return raw;
+  if (!base || raw === base || raw.startsWith(`${base}/`)) return raw;
+  return `${base}${raw.startsWith("/") ? "" : "/"}${raw}`;
+}
+```
+
+## 常见问题
+
+**搜索没有结果？** 先确认是 preview 而不是 dev；再确认 `dist/pagefind/` 存在。
+
+**有结果但点击 404？** 多半是结果 URL 没带 `base` 前缀，或者 `site` / `base` 配置不一致。
+
+**列表页内容也被搜到？** 检查是否在列表页误加了 `data-pagefind-body`。一个页面只应有一个正文索引容器。
+
+## 小结
+
+Pagefind 的使用成本很低，但“构建后索引”和“子路径 URL”是两个容易忽略的点。把这两件事写进部署工作流和自检清单，搜索体验就稳了。

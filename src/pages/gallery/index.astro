@@ -1,0 +1,60 @@
+---
+import { Icon } from "astro-icon/components";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import GalleryGrid from "@components/GalleryGrid.astro";
+import { getSortedGallery } from "@utils/content-utils";
+
+const gallery = await getSortedGallery();
+const categories = Array.from(new Set(gallery.map((item) => item.data.category)));
+---
+
+<MainGridLayout title="Gallery" description="视觉画廊：摄影、UI 设计与插画作品，支持瀑布流浏览与大图灯箱预览。">
+	<section class="mb-6">
+		<div class="card-base p-6 md:p-8">
+			<div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+				<div>
+					<p class="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-[var(--primary)]">
+						Visual Archive
+					</p>
+					<h1 class="text-3xl font-bold text-90 md:text-4xl">视觉画廊</h1>
+					<p class="mt-3 max-w-2xl text-sm leading-relaxed text-75 md:text-base">
+						镜头、像素与光影的收藏夹。点击任意图片进入灯箱，查看大图、创作说明与 EXIF 信息；
+						支持键盘 ← / → 切换与 ESC 关闭。
+					</p>
+				</div>
+				<div class="flex shrink-0 gap-3">
+					<div class="rounded-xl bg-[var(--btn-regular-bg)] px-4 py-3 text-center">
+						<div class="text-2xl font-bold text-90">{gallery.length}</div>
+						<div class="text-xs text-50">Works</div>
+					</div>
+					<div class="rounded-xl bg-[var(--btn-regular-bg)] px-4 py-3 text-center">
+						<div class="text-2xl font-bold text-90">{categories.length}</div>
+						<div class="text-xs text-50">Categories</div>
+					</div>
+				</div>
+			</div>
+
+			{categories.length > 0 && (
+				<div class="mt-5 flex flex-wrap gap-2">
+					{categories.map((category) => (
+						<span class="inline-flex items-center gap-1 rounded-full bg-[var(--btn-regular-bg)] px-3 py-1 text-xs font-medium text-[var(--btn-content)]">
+							<Icon name="material-symbols:photo-library-outline-rounded" class="text-[13px]" />
+							{category}
+						</span>
+					))}
+				</div>
+			)}
+		</div>
+	</section>
+
+	<section>
+		{gallery.length > 0 ? (
+			<GalleryGrid entries={gallery} />
+		) : (
+			<div class="card-base p-10 text-center text-50">
+				<Icon name="material-symbols:image-not-supported-outline-rounded" class="mx-auto mb-3 text-5xl text-30" />
+				<p class="text-sm">画廊还没有内容，去 `src/content/gallery/` 添加第一件作品吧。</p>
+			</div>
+		)}
+	</section>
+</MainGridLayout>

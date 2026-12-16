@@ -1,0 +1,63 @@
+---
+title: "Realtime Collab Canvas"
+summary: "基于 CRDT 与 WebSocket 的多人实时白板，支持光标同步、离线合并与无限画布。"
+date: 2026-12-10
+tags: ["Next.js", "TypeScript", "WebSocket", "CRDT", "Tailwind CSS"]
+featured: true
+draft: false
+cover: "../../assets/projects/realtime-collab-canvas.png"
+repoUrl: "https://github.com/your-username/realtime-collab-canvas"
+demoUrl: "https://collab-canvas.example.com"
+---
+
+## 项目定位
+
+Realtime Collab Canvas 是一个面向远程设计评审的多人实时白板。它把“低延迟光标同步”和“离线可合并”放在第一位，而不是堆叠大量图形工具。
+
+- 多人同时拖拽、缩放、连线时保持最终一致
+- 断网后继续编辑，恢复连接后自动合并
+- 画布支持无限扩展，缩放到 5% 仍可流畅平移
+
+## 技术选型与架构
+
+前端使用 Next.js App Router 与 React Server Components 承载页面壳，交互层保持纯客户端渲染。协同状态由 Yjs 文档驱动，WebSocket 服务只负责转发与持久化更新日志。
+
+```ts
+// 客户端把本地画布变更写入共享文档
+const doc = new Y.Doc();
+const shapes = doc.getMap<Shape>("shapes");
+
+function moveShape(id: string, x: number, y: number) {
+  doc.transact(() => {
+    const current = shapes.get(id);
+    if (!current) return;
+    shapes.set(id, { ...current, x, y });
+  });
+}
+```
+
+重型实时服务独立部署在 `demoUrl` 指向的节点上，主站只保留项目说明与架构图，避免静态站点承担长连接。
+
+## 核心实现亮点
+
+### 1. 光标与视图状态分离
+
+每个客户端维护独立的 awareness 状态，光标位置、选中框和视口不写入持久化文档。这样既减少了同步体积，也避免用户离开后残留“幽灵光标”。
+
+### 2. 更新日志压缩
+
+服务端按 200 条更新或 30 秒窗口合并 Yjs update，降低新加入客户端的回放成本。
+
+```ts
+const shouldCompact = pendingUpdates.length >= 200 || Date.now() - lastCompaction > 30_000;
+if (shouldCompact) {
+  const merged = Y.mergeUpdates(pendingUpdates);
+  pendingUpdates = [merged];
+}
+```
+
+## 后续迭代计划
+
+- 增加评论线程与 @ 提及
+- 支持导出 SVG / PNG 与可交互原型
+- 将持久化层从 SQLite 迁移到支持多副本的 Postgres

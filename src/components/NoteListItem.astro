@@ -1,0 +1,54 @@
+---
+import type { CollectionEntry } from "astro:content";
+import I18nKey from "@i18n/i18nKey";
+import { i18n } from "@i18n/translation";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import { getNoteUrlBySlug } from "@utils/url-utils";
+
+interface Props {
+	entry: CollectionEntry<"notes">;
+	class?: string;
+	style?: string;
+}
+
+const { entry, class: className = "", style } = Astro.props;
+const { remarkPluginFrontmatter } = await entry.render();
+const minutes = entry.data.readingTime ?? Number(remarkPluginFrontmatter.minutes ?? 1);
+---
+
+<article class:list={["card-base p-5", className]} style={style}>
+	<div class="flex flex-col gap-2">
+		<div class="flex flex-wrap items-center gap-2 text-xs text-50">
+			<span>{formatDateToYYYYMMDD(entry.data.date)}</span>
+			<span class="h-1 w-1 rounded-full bg-black/20 dark:bg-white/20"></span>
+			<span>{entry.data.category || "未分类"}</span>
+			<span class="h-1 w-1 rounded-full bg-black/20 dark:bg-white/20"></span>
+			<span>
+				{minutes} {i18n(minutes === 1 ? I18nKey.minuteCount : I18nKey.minutesCount)}
+			</span>
+		</div>
+
+		<a
+			href={getNoteUrlBySlug(entry.slug)}
+			class="text-lg font-bold text-90 transition hover:text-[var(--primary)]"
+		>
+			{entry.data.title}
+		</a>
+
+		{entry.data.summary && (
+			<p class="line-clamp-2 text-sm leading-relaxed text-75">
+				{entry.data.summary}
+			</p>
+		)}
+
+		{entry.data.tags.length > 0 && (
+			<div class="flex flex-wrap gap-2 pt-1">
+				{entry.data.tags.map((tag) => (
+					<span class="rounded-md bg-[var(--btn-regular-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--btn-content)]">
+						{tag}
+					</span>
+				))}
+			</div>
+		)}
+	</div>
+</article>

@@ -1,0 +1,89 @@
+---
+title: "在 Fuwari 中驯服 Swup：脚本、事件与子路径的工程笔记"
+summary: "从一次画廊灯箱失效说起，梳理 Fuwari 的 Swup 页面过渡、事件委托、BASE_URL 子路径与状态重置的完整实践。"
+date: 2026-12-12
+category: "前端工程"
+tags: ["Astro", "Fuwari", "Swup", "TypeScript"]
+draft: false
+---
+
+## 为什么 Swup 下脚本会“失效”
+
+Fuwari 使用 Swup 做无刷新页面切换。Swup 只替换 `data-swup-container` 内的 DOM，页面级 `<script>` 在首次加载后不会因为导航而重新执行。于是常见现象是：首页灯箱正常，跳到画廊页后按钮没反应；或者筛选按钮只在刷新后生效。
+
+解决思路不是每次导航都 `location.reload()`，而是把“长期存在的交互”放到 Swup 容器之外，并在页面切换后重新绑定。
+
+```ts
+// GlobalInteractions.astro 中只绑定一次
+function bindSwup() {
+  if (swupBound || !window.swup?.hooks) return;
+  swupBound = true;
+
+  window.swup.hooks.on("visit:start", () => closeLightbox());
+  window.swup.hooks.on("page:view", () => {
+    closeLightbox();
+    initProjectFilter();
+    initNoteFilter();
+  });
+}
+```
+
+## 事件委托比反复绑定更稳
+
+画廊缩略图、筛选按钮和灯箱按钮都是“随页面替换”的元素。把 `click` 监听挂在 `document` 上，通过 `event.target.closest("[data-gallery-item]")` 找到目标，就不需要关心元素何时被 Swup 换掉。
+
+```ts
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (!(target instanceof Element)) return;
+
+  const item = target.closest("[data-gallery-item]");
+  if (item) {
+    event.preventDefault();
+    openLightbox(collectGalleryItems().indexOf(item));
+  }
+});
+```
+
+注意 `event.target` 可能是文本节点或 SVG 子元素，所以先判断 `instanceof Element` 再调用 `closest`。
+
+## 子路径：不要手写绝对路径
+
+部署到 GitHub Pages 项目站点时，站点通常位于 `https://username.github.io/repo-name/`。如果代码里写死 `/gallery/`，构建后链接会指向域名根目录，直接 404。
+
+统一使用 `import.meta.env.BASE_URL` 生成路径：
+
+```ts
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+export function url(path: string): string {
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  if (!base) return normalized;
+  return normalized.startsWith(`${base}/`) ? normalized : `${base}${normalized}`;
+}
+```
+
+Pagefind 返回的结果 URL 也需要同样的处理，否则搜索能出结果，点击却跳到不存在的根路径。
+
+## 灯箱的状态重置
+
+灯箱打开时会锁定底层滚动，并记录触发元素以便关闭后恢复焦点。如果 Swup 在灯箱打开时切换页面，旧的 `overflow: hidden` 和 `lightboxOpen` 状态会残留。
+
+在 `visit:start` 和 `page:view` 都调用 `closeLightbox()` 是最省心的做法。关闭函数需要幂等：已经关闭时直接返回，不重复操作 DOM。
+
+## 阅读时长估算
+
+Fuwari 的 remark 插件会把正文词数写入 `remarkPluginFrontmatter.words`。如果没有手动覆盖 `readingTime`，列表页可以直接使用：
+
+$$
+T = \left\lceil \frac{W_{\text{cjk}}}{300} + \frac{W_{\text{en}}}{220} \right\rceil
+$$
+
+其中 $W_{\text{cjk}}$ 是中文字符数，$W_{\text{en}}$ 是英文单词数，$T$ 为估算的阅读分钟数。
+
+## 自检清单
+
+- 在首页、画廊页、笔记页之间来回切换，灯箱是否仍可打开与关闭
+- 带 `?tag=` 的筛选链接在 Swup 跳转后是否生效
+- 设置 `base: '/repo-name'` 后，导航、图片、RSS 与 Pagefind 是否都没有 404
+- 灯箱打开时切换页面，滚动是否恢复正常

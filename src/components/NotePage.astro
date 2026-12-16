@@ -1,0 +1,23 @@
+---
+import type { CollectionEntry } from "astro:content";
+import NoteCard from "./NoteCard.astro";
+
+interface Props {
+	entries: CollectionEntry<"notes">[];
+}
+
+const { entries } = Astro.props;
+
+let delay = 0;
+const interval = 50;
+---
+
+<div class="mb-4 flex flex-col gap-4">
+	{entries.map((entry) => (
+		<NoteCard
+			entry={entry}
+			class="onload-animation"
+			style={`animation-delay: calc(var(--content-delay) + ${delay++ * interval}ms);`}
+		/>
+	))}
+</div>

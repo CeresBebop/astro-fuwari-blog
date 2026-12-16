@@ -1,0 +1,189 @@
+---
+import { Icon } from "astro-icon/components";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import ImageWrapper from "@components/misc/ImageWrapper.astro";
+import GalleryImage from "@components/GalleryImage.astro";
+import NoteListItem from "@components/NoteListItem.astro";
+import ProjectCard from "@components/ProjectCard.astro";
+import SectionHeading from "@components/SectionHeading.astro";
+import { profileConfig, siteConfig, homeConfig } from "../config";
+import {
+	getFeaturedProjects,
+	getSortedGallery,
+	getSortedNotes,
+} from "@utils/content-utils";
+import { resolveGalleryEntryImage } from "@utils/gallery-utils";
+import { url } from "@utils/url-utils";
+
+const featuredProjects = await getFeaturedProjects(4);
+const recentNotes = (await getSortedNotes()).slice(0, 4);
+const galleryPreview = (await getSortedGallery()).slice(0, 6).map((entry) => ({
+	entry,
+	...resolveGalleryEntryImage(entry),
+}));
+const hasBanner = siteConfig.banner.enable;
+---
+
+<MainGridLayout>
+	<!-- 个人名片与首屏 -->
+	<section class="card-base relative mb-6 overflow-hidden border-0">
+		{hasBanner && (
+			<div class="absolute inset-0">
+				<ImageWrapper
+					src={siteConfig.banner.src}
+					alt=""
+					class="h-full w-full"
+					position="center"
+				/>
+				<div class="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/20"></div>
+			</div>
+		)}
+		{!hasBanner && (
+			<div class="absolute inset-0 bg-gradient-to-br from-[oklch(0.38_0.09_var(--hue))] via-[oklch(0.3_0.08_var(--hue))] to-[oklch(0.2_0.05_var(--hue))]"></div>
+		)}
+
+		<div class="relative z-10 flex min-h-[22rem] flex-col justify-end p-6 md:min-h-[25rem] md:p-10">
+			<div class="max-w-2xl">
+				<span class="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/85 backdrop-blur-sm">
+					<span class="relative flex h-2 w-2">
+						<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-70"></span>
+						<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-300"></span>
+					</span>
+					{homeConfig.status}
+				</span>
+
+				<p class="mt-5 text-sm font-medium tracking-[0.2em] text-white/65">
+					{homeConfig.greeting} · {homeConfig.role}
+				</p>
+				<h1 class="mt-2 text-3xl font-bold leading-tight text-white md:text-5xl">
+					{homeConfig.headline}
+				</h1>
+				<p class="mt-4 max-w-xl text-sm leading-relaxed text-white/75 md:text-base">
+					{homeConfig.intro}
+				</p>
+
+				<div class="mt-4 flex flex-wrap items-center gap-4 text-xs text-white/60">
+					<span class="inline-flex items-center gap-1.5">
+						<Icon name="material-symbols:location-on-rounded" class="text-sm" />
+						{homeConfig.location}
+					</span>
+					<span class="inline-flex items-center gap-1.5">
+						<Icon name="fa6-brands:github" class="text-sm" />
+						{profileConfig.name}
+					</span>
+				</div>
+
+				<div class="mt-6 flex flex-wrap gap-3">
+					<a
+						href={url("/projects/")}
+						class="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-black transition hover:bg-white/85"
+					>
+						<Icon name="material-symbols:code-blocks-outline-rounded" class="text-lg" />
+						浏览编程作品
+					</a>
+					<a
+						href={url("/notes/")}
+						class="inline-flex h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+					>
+						<Icon name="material-symbols:menu-book-outline-rounded" class="text-lg" />
+						阅读技术笔记
+					</a>
+					<a
+						href={url("/gallery/")}
+						class="inline-flex h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+					>
+						<Icon name="material-symbols:photo-library-outline-rounded" class="text-lg" />
+						进入视觉画廊
+					</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- 精选编程作品 -->
+	{featuredProjects.length > 0 && (
+		<section class="mb-8">
+			<SectionHeading
+				title="精选编程作品"
+				subtitle="Featured Projects · 从开源工具到独立部署的全栈应用"
+				href={url("/projects/")}
+				linkLabel="全部作品"
+			/>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				{featuredProjects.map((project, index) => (
+					<ProjectCard
+						entry={project}
+						class="onload-animation"
+						style={`animation-delay: calc(var(--content-delay) + ${index * 60}ms);`}
+					/>
+				))}
+			</div>
+		</section>
+	)}
+
+	<!-- 最新技术笔记 -->
+	{recentNotes.length > 0 && (
+		<section class="mb-8">
+			<SectionHeading
+				title="最新技术笔记"
+				subtitle="Recent Notes · 工程实践、架构思考与踩坑记录"
+				href={url("/notes/")}
+				linkLabel="全部笔记"
+			/>
+			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+				{recentNotes.map((note, index) => (
+					<NoteListItem
+						entry={note}
+						class="onload-animation"
+						style={`animation-delay: calc(var(--content-delay) + ${index * 60}ms);`}
+					/>
+				))}
+			</div>
+		</section>
+	)}
+
+	<!-- 精选画廊预览 -->
+	{galleryPreview.length > 0 && (
+		<section class="mb-4">
+			<SectionHeading
+				title="精选画廊"
+				subtitle="Gallery Preview · 镜头与像素的切片"
+				href={url("/gallery/")}
+				linkLabel="查看全部画廊"
+			/>
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+				{galleryPreview.map(({ entry, image, fullSrc }, index) => (
+					<button
+						type="button"
+						class="group relative block aspect-[4/3] overflow-hidden rounded-[var(--radius-large)] border border-black/5 bg-[var(--card-bg)] text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10"
+						data-gallery-item
+						data-gallery-src={fullSrc}
+						data-gallery-title={entry.data.title}
+						data-gallery-description={entry.data.description}
+						data-gallery-category={entry.data.category}
+						data-gallery-exif={entry.data.exif || ""}
+						aria-label={`查看 ${entry.data.title}`}
+					>
+						<GalleryImage
+							image={image}
+							alt={entry.data.title}
+							class="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+							sizes="(max-width: 640px) 50vw, 33vw"
+							widths={[320, 480, 640]}
+							loading={index < 3 ? "eager" : "lazy"}
+						/>
+						<span class="pointer-events-none absolute inset-0 block bg-gradient-to-t from-black/75 via-black/0 to-transparent opacity-0 transition duration-300 group-hover:opacity-100"></span>
+						<span class="pointer-events-none absolute inset-x-0 bottom-0 block translate-y-2 p-3 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+							<span class="block truncate text-xs font-bold text-white md:text-sm">
+								{entry.data.title}
+							</span>
+							<span class="mt-0.5 block truncate text-[10px] text-white/70 md:text-xs">
+								{entry.data.category}
+							</span>
+						</span>
+					</button>
+				))}
+			</div>
+		</section>
+	)}
+</MainGridLayout>
